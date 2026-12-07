@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IP & Copyright Detective Challenge</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Tone.js for cheerful Web Audio sound effects (no external files) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Google Fonts: Fredoka & Nunito for playful, highly legible Grade 5 typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-sky: #f0f9ff;
+      --bg-pink: #fdf2f8;
+      --bg-sun: #fefce8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: linear-gradient(135deg, #e0f2fe 0%, #fce7f3 50%, #fef9c3 100%);
+      height: 100dvh;
+      overflow: hidden;
+      margin: 0;
+      color: #1e293b;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Tactile 3D-style game buttons */
+    .btn-game {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+    }
+    .btn-game:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+    .btn-game:active:not(:disabled) {
+      transform: translateY(2px);
+    }
+
+    /* Subtle floating animation for detective badge/magnifier */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-6px) rotate(3deg); }
+    }
+    .animate-float {
+      animation: floatSlow 3.2s ease-in-out infinite;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.94) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Confetti canvas overlay */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    /* Custom subtle scrollbar only if viewport is unusually short */
+    .safe-scroll {
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center p-3 sm:p-5">
+
+  <!-- Confetti Overlay -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Main Single-Screen Container -->
+  <main id="app-shell" class="w-full max-w-4xl h-full max-h-[760px] bg-white/95 backdrop-blur-md rounded-3xl shadow-xl border-4 border-white flex flex-col justify-between overflow-hidden relative">
+
+    <!-- ==================== TOP HEADER / HUD ==================== -->
+    <header id="top-hud" class="w-full px-4 sm:px-6 py-3 bg-gradient-to-r from-sky-100 via-pink-100 to-amber-100 border-b-2 border-slate-100 flex items-center justify-between gap-2 shrink-0">
+      <!-- Brand / Home Button -->
+      <button id="btn-home" onclick="goHome()" class="btn-game flex items-center gap-2 bg-white px-3 py-1.5 rounded-2xl shadow-sm border-2 border-sky-200 text-slate-800 font-display font-bold text-base sm:text-lg" title="Back to Case HQ">
+        <span class="text-xl sm:text-2xl">🕵️‍♂️</span>
+        <span class="hidden sm:inline">Detective HQ</span>
+      </button>
+
+      <!-- Active Gameplay Progress HUD (hidden on welcome/hub) -->
+      <div id="hud-progress-wrap" class="hidden flex-1 max-w-md mx-2 flex flex-col gap-1">
+        <div class="flex items-center justify-between text-xs sm:text-sm font-extrabold text-slate-700">
+          <span id="hud-level-pill" class="px-2.5 py-0.5 rounded-full bg-sky-200 text-sky-900">Level 1: Easy</span>
+          <span id="hud-clue-text" class="text-slate-700">Clue 1 of 5</span>
+        </div>
+        <div class="w-full h-3 bg-white rounded-full overflow-hidden border border-slate-200 p-0.5">
+          <div id="hud-progress-bar" class="h-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-400 rounded-full transition-all duration-300" style="width: 20%"></div>
+        </div>
+      </div>
+
+      <!-- Right Controls: Sound Toggle + Live Score -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="btn-sound" onclick="toggleSound()" class="btn-game bg-white p-2 rounded-2xl border-2 border-pink-200 shadow-sm text-lg sm:text-xl leading-none" title="Toggle Sound Effects">
+          🔊
+        </button>
+        <div class="flex items-center gap-1.5 bg-amber-300/90 border-2 border-amber-400 px-3 sm:px-4 py-1.5 rounded-2xl shadow-sm">
+          <span class="text-lg sm:text-xl">⭐</span>
+          <span class="font-display font-bold text-base sm:text-lg text-amber-950"><span id="hud-score">0</span> pts</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== DYNAMIC SCREEN AREA ==================== -->
+    <section id="screen-container" class="flex-1 flex flex-col justify-center items-center p-4 sm:p-6 safe-scroll">
+      <!-- Content injected dynamically by JS -->
+    </section>
+
+  </main>
+
+  <script>
+    /* =========================================================================
+       CURRICULUM QUESTION BANK (3 Levels x 5 Questions = 15 Total)
+       ========================================================================= */
+    const LEVELS = [
+      {
+        id: 1,
+        difficulty: "EASY",
+        rank: "Rookie Detective",
+        icon: "🔎",
+        badgeIcon: "🥉",
+        badgeName: "Rookie Magnifier Badge",
+        themeColor: "sky",
+        cardBg: "bg-sky-50",
+        borderClass: "border-sky-300",
+        pillClass: "bg-sky-200 text-sky-900",
+        btnClass: "bg-sky-500 hover:bg-sky-600 border-sky-700 text-white",
+        description: "Learn the basics of Intellectual Property, Copyright, and Plagiarism!",
+        questions: [
+          {
+            prompt: "What is Intellectual Property (IP)?",
+            options: [
+              "Something a person creates—like an idea, design, art, or invention—protected by law",
+              "A computer keyboard or tablet you buy from a store",
+              "Any free picture you find on a search engine"
+            ],
+            correctIndex: 0,
+            explanation: "Intellectual Property (IP) is something a person creates, and the law protects it so the creator decides how it is used!"
+          },
+          {
+            prompt: "What does Copyright protect?",
+            options: [
+              "Only secret passwords on school computers",
+              "Creative works people make, such as art, music, books, movies, and software",
+              "Physical locks on doors and backpacks"
+            ],
+            correctIndex: 1,
+            explanation: "Copyright protects creative works like books, songs, art, videos, and computer software from being copied without permission."
+          },
+          {
+            prompt: "Which is an example of plagiarism?",
+            options: [
+              "Writing a story in your own words after reading a book",
+              "Drawing your own poster for science class",
+              "Copying a picture or paragraph from the Internet for homework and saying it is yours"
+            ],
+            correctIndex: 2,
+            explanation: "Plagiarism means taking someone else's work or ideas and pretending they are your own!"
+          },
+          {
+            prompt: "What does a patent protect?",
+            options: [
+              "New inventions created by inventors",
+              "Songs and pop music videos",
+              "Public domain fairy tales"
+            ],
+            correctIndex: 0,
+            explanation: "While copyright protects art and music, a patent is a special law that protects inventions!"
+          },
+          {
+            prompt: "When you buy a song online, who still owns the creation?",
+            options: [
+              "You own the whole song and can sell copies of it",
+              "The artist who created it—you only buy the right to listen to it",
+              "Nobody owns songs once they are on the Internet"
+            ],
+            correctIndex: 1,
+            explanation: "The artist still owns the copyrighted song, so you can listen to it, but you cannot copy or sell it as your own."
+          }
+        ]
+      },
+      {
+        id: 2,
+        difficulty: "MEDIUM",
+        rank: "Case Investigator",
+        icon: "🛡️",
+        badgeIcon: "🥈",
+        badgeName: "License Shield Badge",
+        themeColor: "emerald",
+        cardBg: "bg-emerald-50",
+        borderClass: "border-emerald-300",
+        pillClass: "bg-emerald-200 text-emerald-900",
+        btnClass: "bg-emerald-500 hover:bg-emerald-600 border-emerald-700 text-white",
+        description: "Master Creative Commons (CC) licenses and Public Domain (CC0) rules!",
+        questions: [
+          {
+            prompt: "What is the difference between Copyright and Public Domain (CC0)?",
+            options: [
+              "Copyright is free for everyone, while Public Domain is illegal to use",
+              "Copyright protects a creator's work so you need permission, while Public Domain (CC0) is free for everyone to use without giving credit",
+              "There is no difference between them at all"
+            ],
+            correctIndex: 1,
+            explanation: "Public Domain (CC0) has the fewest rules—everyone can freely use, change, or share it without giving credit!"
+          },
+          {
+            prompt: "What does a CC BY (Attribution) license mean?",
+            options: [
+              "You can use, change, and even sell the content as long as you give credit to the creator",
+              "You can never use the picture for any reason",
+              "You can use it without ever mentioning the creator's name"
+            ],
+            correctIndex: 0,
+            explanation: "CC BY lets you use, remix, and share the work—just remember you MUST give credit to the creator!"
+          },
+          {
+            prompt: "Can you use a CC BY-NC image in a school project, and must you give credit?",
+            options: [
+              "No, you cannot use it in school projects at all",
+              "Yes, you can use it for a school project, and NO credit is needed",
+              "Yes, you can use it for a non-commercial school project, and YES, you must give credit"
+            ],
+            correctIndex: 2,
+            explanation: "CC BY-NC allows non-commercial use (like school projects), and the 'BY' means you must always credit the creator!"
+          },
+          {
+            prompt: "What does the 'NC' in CC BY-NC stand for?",
+            options: [
+              "No Credit—never mention the artist",
+              "Noncommercial—you can use and change it, but you cannot sell it",
+              "New Copy—only use it on brand-new computers"
+            ],
+            correctIndex: 1,
+            explanation: "NC stands for Noncommercial, which means you may use and change the work, but you cannot sell it for money."
+          },
+          {
+            prompt: "What do Creative Commons (CC) licenses help creators do?",
+            options: [
+              "Share their work while clearly telling others what they can or cannot do with it",
+              "Delete all copies of their work from every website",
+              "Block people from ever viewing their photos"
+            ],
+            correctIndex: 0,
+            explanation: "Creators still own their work under Creative Commons, and the license clearly explains how others may share or use it."
+          }
+        ]
+      },
+      {
+        id: 3,
+        difficulty: "DIFFICULT",
+        rank: "Master Detective",
+        icon: "🏆",
+        badgeIcon: "🥇",
+        badgeName: "Master Detective Star",
+        themeColor: "pink",
+        cardBg: "bg-pink-50",
+        borderClass: "border-pink-300",
+        pillClass: "bg-pink-200 text-pink-900",
+        btnClass: "bg-pink-500 hover:bg-pink-600 border-pink-700 text-white",
+        description: "Solve tricky real-world digital detective cases!",
+        questions: [
+          {
+            prompt: "CASE 1: A student copies an online picture and claims it is their own. What is this called?",
+            options: [
+              "Plagiarism",
+              "Public Domain",
+              "Attribution"
+            ],
+            correctIndex: 0,
+            explanation: "Claiming someone else's picture or writing as your own is plagiarism—always create your own work or credit sources!"
+          },
+          {
+            prompt: "CASE 2: Someone uses a CC BY image on their website without crediting the creator. Is this correct, and why?",
+            options: [
+              "Yes, because all Creative Commons images require zero credit",
+              "No, because CC BY requires giving credit (attribution) to the creator",
+              "Yes, as long as the website has colorful pictures"
+            ],
+            correctIndex: 1,
+            explanation: "That breaks the CC BY rule! 'BY' stands for Attribution, meaning you must give credit to the creator."
+          },
+          {
+            prompt: "CASE 3: A person downloads and shares a movie illegally online without paying for it. What is this called?",
+            options: [
+              "Creative Commons",
+              "Internet piracy",
+              "A patent"
+            ],
+            correctIndex: 1,
+            explanation: "Copying and sharing movies or music online without paying for them is called Internet piracy, and it is illegal."
+          },
+          {
+            prompt: "CASE 4: Maya wants to remix a photo for a poster without giving credit and sell stickers of it. Which license allows all of this?",
+            options: [
+              "CC BY-NC",
+              "Strict Copyright",
+              "CC0 (Public Domain)"
+            ],
+            correctIndex: 2,
+            explanation: "CC0 (Public Domain) lets you freely use, change, or sell content without giving credit—it has the fewest rules!"
+          },
+          {
+            prompt: "CASE 5: Leo puts another person's copyrighted song into his game and sells it without permission. What is this called?",
+            options: [
+              "Copyright violation, which is against the law",
+              "Fair attribution",
+              "Public domain sharing"
+            ],
+            correctIndex: 0,
+            explanation: "Using or selling another person's copyrighted work without permission is a copyright violation and breaks the law."
+          }
+        ]
+      }
+    ];
+
+    /* =========================================================================
+       APPLICATION STATE
+       ========================================================================= */
+    const state = {
+      screen: "welcome", // 'welcome' | 'hub' | 'quiz' | 'levelComplete' | 'victory'
+      soundEnabled: true,
+      totalScore: 0,
+      unlockedLevel: 1, // 1, 2, or 3
+      completedLevels: [], // e.g., [1, 2]
+      levelScores: { 1: 0, 2: 0, 3: 0 },
+      currentLevelId: 1,
+      currentQuestionIdx: 0,
+      selectedOptionIdx: null,
+      hasAnswered: false,
+      currentRunScore: 0
+    };
+
+    /* =========================================================================
+       SOUND EFFECTS (Tone.js Synthesizer - Zero External URLs)
+       ========================================================================= */
+    let synth = null;
+
+    function initAudio() {
+      if (!synth && typeof Tone !== "undefined") {
+        try {
+          synth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: "triangle" },
+            envelope: { attack: 0.01, decay: 0.15, sustain: 0.1, release: 0.3 }
+          }).toDestination();
+          synth.volume.value = -8;
+        } catch (e) {
+          console.warn("Audio init skipped:", e);
+        }
+      }
+    }
+
+    function playSound(type) {
+      if (!state.soundEnabled) return;
+      initAudio();
+      if (!synth) return;
+      try {
+        if (Tone.context.state !== "running") {
+          Tone.start();
+        }
+        const now = Tone.now();
+        if (type === "click") {
+          synth.triggerAttackRelease("C5", "32n", now);
+        } else if (type === "correct") {
+          synth.triggerAttackRelease("E5", "16n", now);
+          synth.triggerAttackRelease("G5", "16n", now + 0.09);
+          synth.triggerAttackRelease("C6", "8n", now + 0.18);
+        } else if (type === "wrong") {
+          synth.triggerAttackRelease("E4", "16n", now);
+          synth.triggerAttackRelease("C4", "8n", now + 0.12);
+        } else if (type === "levelUp") {
+          synth.triggerAttackRelease(["C5", "E5", "G5"], "16n", now);
+          synth.triggerAttackRelease(["D5", "F5", "A5"], "16n", now + 0.14);
+          synth.triggerAttackRelease(["E5", "G5", "C6"], "4n", now + 0.28);
+        }
+      } catch (e) {
+        // Ignore audio errors if blocked by browser policy
+      }
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      document.getElementById("btn-sound").textContent = state.soundEnabled ? "🔊" : "🔇";
+      if (state.soundEnabled) playSound("click");
+    }
+
+    /* =========================================================================
+       CONFETTI CELEBRATION ENGINE (Canvas)
+       ========================================================================= */
+    const confettiCanvas = document.getElementById("confetti-canvas");
+    const confettiCtx = confettiCanvas.getContext("2d");
+    let confettiParticles = [];
+    let confettiAnimId = null;
+
+    function resizeConfetti() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeConfetti);
+    resizeConfetti();
+
+    function launchConfetti(durationMs = 2600) {
+      const colors = ["#38bdf8", "#f472b6", "#facc15", "#34d399", "#a78bfa", "#fb923c"];
+      confettiParticles = [];
+      for (let i = 0; i < 95; i++) {
+        confettiParticles.push({
+          x: Math.random() * confettiCanvas.width,
+          y: -20 - Math.random() * 200,
+          w: 8 + Math.random() * 8,
+          h: 6 + Math.random() * 6,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          vx: (Math.random() - 0.5) * 4,
+          vy: 2.5 + Math.random() * 4.5,
+          rot: Math.random() * 360,
+          vRot: (Math.random() - 0.5) * 10
+        });
+      }
+
+      const startTime = performance.now();
+      if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+
+      function renderConfetti(now) {
+        confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        const elapsed = now - startTime;
+
+        confettiParticles.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vRot;
+
+          confettiCtx.save();
+          confettiCtx.translate(p.x, p.y);
+          confettiCtx.rotate((p.rot * Math.PI) / 180);
+          confettiCtx.fillStyle = p.color;
+          confettiCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          confettiCtx.restore();
+        });
+
+        if (elapsed < durationMs) {
+          confettiAnimId = requestAnimationFrame(renderConfetti);
+        } else {
+          confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        }
+      }
+      confettiAnimId = requestAnimationFrame(renderConfetti);
+    }
+
+    /* =========================================================================
+       NAVIGATION & HUD UPDATER
+       ========================================================================= */
+    function updateHUD() {
+      document.getElementById("hud-score").textContent = state.totalScore;
+      const progressWrap = document.getElementById("hud-progress-wrap");
+
+      if (state.screen === "quiz") {
+        progressWrap.classList.remove("hidden");
+        const levelObj = LEVELS.find((l) => l.id === state.currentLevelId);
+        const pill = document.getElementById("hud-level-pill");
+        pill.textContent = `Level ${levelObj.id}: ${levelObj.difficulty}`;
+        pill.className = `px-2.5 py-0.5 rounded-full font-extrabold ${levelObj.pillClass}`;
+
+        const clueNum = state.currentQuestionIdx + 1;
+        document.getElementById("hud-clue-text").textContent = `Clue ${clueNum} of 5`;
+        const pct = (clueNum / 5) * 100;
+        document.getElementById("hud-progress-bar").style.width = `${pct}%`;
+      } else {
+        progressWrap.classList.add("hidden");
+      }
+    }
+
+    function goHome() {
+      playSound("click");
+      if (state.screen === "welcome") return;
+      state.screen = "hub";
+      render();
+    }
+
+    function startChallenge() {
+      playSound("click");
+      state.screen = "hub";
+      render();
+    }
+
+    function startLevel(levelId) {
+      if (levelId > state.unlockedLevel) return;
+      playSound("click");
+      state.currentLevelId = levelId;
+      state.currentQuestionIdx = 0;
+      state.selectedOptionIdx = null;
+      state.hasAnswered = false;
+      state.currentRunScore = 0;
+      state.screen = "quiz";
+      render();
+    }
+
+    /* =========================================================================
+       QUIZ INTERACTION LOGIC
+       ========================================================================= */
+    function selectOption(optionIdx) {
+      if (state.hasAnswered) return;
+      state.selectedOptionIdx = optionIdx;
+      state.hasAnswered = true;
+
+      const levelObj = LEVELS.find((l) => l.id === state.currentLevelId);
+      const question = levelObj.questions[state.currentQuestionIdx];
+      const isCorrect = optionIdx === question.correctIndex;
+
+      if (isCorrect) {
+        state.currentRunScore += 20;
+        // Award points if improving score for this level
+        recalculateTotalScore(levelObj.id, state.currentRunScore);
+        playSound("correct");
+      } else {
+        playSound("wrong");
+      }
+
+      render();
+    }
+
+    function recalculateTotalScore(levelId, candidateScore) {
+      if (candidateScore > state.levelScores[levelId]) {
+        state.levelScores[levelId] = candidateScore;
+      }
+      state.totalScore = state.levelScores[1] + state.levelScores[2] + state.levelScores[3];
+    }
+
+    function nextClue() {
+      playSound("click");
+      const levelObj = LEVELS.find((l) => l.id === state.currentLevelId);
+
+      if (state.currentQuestionIdx < levelObj.questions.length - 1) {
+        state.currentQuestionIdx++;
+        state.selectedOptionIdx = null;
+        state.hasAnswered = false;
+        render();
+      } else {
+        // Level Completed!
+        if (!state.completedLevels.includes(levelObj.id)) {
+          state.completedLevels.push(levelObj.id);
+        }
+        if (levelObj.id < 3 && state.unlockedLevel < levelObj.id + 1) {
+          state.unlockedLevel = levelObj.id + 1;
+        }
+        playSound("levelUp");
+        launchConfetti(3000);
+        state.screen = "levelComplete";
+        render();
+      }
+    }
+
+    function claimFinalCertificate() {
+      playSound("levelUp");
+      launchConfetti(3800);
+      state.screen = "victory";
+      render();
+    }
+
+    function resetGame() {
+      playSound("click");
+      state.totalScore = 0;
+      state.unlockedLevel = 1;
+      state.completedLevels = [];
+      state.levelScores = { 1: 0, 2: 0, 3: 0 };
+      state.currentLevelId = 1;
+      state.currentQuestionIdx = 0;
+      state.selectedOptionIdx = null;
+      state.hasAnswered = false;
+      state.currentRunScore = 0;
+      state.screen = "hub";
+      render();
+    }
+
+    /* =========================================================================
+       SCREEN RENDERERS
+       ========================================================================= */
+    function render() {
+      updateHUD();
+      const container = document.getElementById("screen-container");
+
+      if (state.screen === "welcome") {
+        container.innerHTML = renderWelcomeScreen();
+      } else if (state.screen === "hub") {
+        container.innerHTML = renderHubScreen();
+      } else if (state.screen === "quiz") {
+        container.innerHTML = renderQuizScreen();
+      } else if (state.screen === "levelComplete") {
+        container.innerHTML = renderLevelCompleteScreen();
+      } else if (state.screen === "victory") {
+        container.innerHTML = renderVictoryScreen();
+      }
+    }
+
+    /* 1. WELCOME SCREEN */
+    function renderWelcomeScreen() {
+      return `
+        <div class="w-full max-w-2xl text-center flex flex-col items-center justify-center gap-4 sm:gap-5 animate-pop">
+          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100 border-2 border-amber-300 text-amber-900 font-extrabold text-sm sm:text-base">
+            <span>🔍</span> Solo Digital Citizenship Mission • Grade 5
+          </div>
+
+          <div class="text-6xl sm:text-7xl animate-float select-none">🕵️‍♀️🔎</div>
+
+          <h1 class="font-display font-bold text-3xl sm:text-5xl text-slate-800 leading-tight">
+            IP &amp; Copyright<br/>
+            <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-500 via-pink-500 to-amber-500">
+              Detective Challenge
+            </span>
+          </h1>
+
+          <!-- Clear, Simple Kid-Friendly Instructions Card -->
+          <div class="w-full bg-sky-50/90 border-2 border-sky-200 rounded-3xl p-4 sm:p-5 text-left shadow-sm">
+            <h2 class="font-display font-bold text-lg sm:text-xl text-sky-900 mb-2 flex items-center gap-2">
+              <span>📋</span> How to Play:
+            </h2>
+            <ul class="space-y-2 text-base sm:text-lg font-bold text-slate-700">
+              <li class="flex items-center gap-2.5">
+                <span class="text-xl">1️⃣</span>
+                <span>Solve <strong>3 Detective Levels</strong> (Easy → Medium → Difficult).</span>
+              </li>
+              <li class="flex items-center gap-2.5">
+                <span class="text-xl">2️⃣</span>
+                <span>Answer <strong>5 clues per level</strong>—one question at a time!</span>
+              </li>
+              <li class="flex items-center gap-2.5">
+                <span class="text-xl">3️⃣</span>
+                <span>Finish each level to unlock the next &amp; earn all <strong>3 Badges</strong>!</span>
+              </li>
+            </ul>
+          </div>
+
+          <button onclick="startChallenge()" class="btn-game mt-1 px-8 sm:px-10 py-4 rounded-3xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-600 hover:to-indigo-600 text-white font-display font-bold text-xl sm:text-2xl shadow-lg border-b-4 border-indigo-700 flex items-center gap-3">
+            <span>Start Case!</span>
+            <span class="text-2xl">🚀</span>
+          </button>
+        </div>
+      `;
+    }
+
+    /* 2. LEVEL SELECTION / PROGRESS HUB */
+    function renderHubScreen() {
+      const allDone = state.completedLevels.length === 3;
+
+      const cardsHtml = LEVELS.map((lvl) => {
+        const isUnlocked = lvl.id <= state.unlockedLevel;
+        const isCompleted = state.completedLevels.includes(lvl.id);
+
+        let statusBadge = "";
+        let cardStyle = "";
+        let actionBtn = "";
+
+        if (isCompleted) {
+          statusBadge = `<span class="px-3 py-1 rounded-full bg-emerald-200 text-emerald-900 font-extrabold text-xs sm:text-sm">✅ Solved (${state.levelScores[lvl.id]}/100)</span>`;
+          cardStyle = `bg-white border-emerald-400 shadow-md`;
+          actionBtn = `
+            <button onclick="startLevel(${lvl.id})" class="btn-game w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 border-b-4 border-emerald-700 text-white font-display font-bold text-lg">
+              Play Again 🔄
+            </button>`;
+        } else if (isUnlocked) {
+          statusBadge = `<span class="px-3 py-1 rounded-full bg-amber-200 text-amber-900 font-extrabold text-xs sm:text-sm">🔓 Unlocked</span>`;
+          cardStyle = `${lvl.cardBg} ${lvl.borderClass} shadow-lg ring-4 ring-amber-200/70`;
+          actionBtn = `
+            <button onclick="startLevel(${lvl.id})" class="btn-game w-full py-3 rounded-2xl ${lvl.btnClass} border-b-4 font-display font-bold text-lg">
+              Investigate! 🔎
+            </button>`;
+        } else {
+          statusBadge = `<span class="px-3 py-1 rounded-full bg-slate-200 text-slate-600 font-extrabold text-xs sm:text-sm">🔒 Locked</span>`;
+          cardStyle = `bg-slate-100/90 border-slate-300 opacity-80`;
+          actionBtn = `
+            <button disabled class="w-full py-3 rounded-2xl bg-slate-300 text-slate-500 font-display font-bold text-lg cursor-not-allowed">
+              Complete Level ${lvl.id - 1} 🔒
+            </button>`;
+        }
+
+        return `
+          <div class="rounded-3xl border-3 border-2 p-4 sm:p-5 flex flex-col justify-between gap-3 transition-all ${cardStyle}">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="font-display font-bold text-sm sm:text-base px-3 py-0.5 rounded-full ${lvl.pillClass}">
+                  LEVEL ${lvl.id} • ${lvl.difficulty}
+                </span>
+                ${statusBadge}
+              </div>
+
+              <div class="flex items-center gap-3 my-2">
+                <div class="text-4xl sm:text-5xl">${isCompleted ? lvl.badgeIcon : isUnlocked ? lvl.icon : "🔒"}</div>
+                <div>
+                  <h3 class="font-display font-bold text-xl sm:text-2xl text-slate-800">${lvl.rank}</h3>
+                  <p class="text-xs sm:text-sm font-bold text-slate-600">${lvl.badgeName}</p>
+                </div>
+              </div>
+
+              <p class="text-sm sm:text-base font-semibold text-slate-700 leading-snug mt-2">
+                ${lvl.description}
+              </p>
+            </div>
+
+            <div class="mt-2">
+              ${actionBtn}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="w-full h-full flex flex-col justify-between gap-3 animate-pop">
+          <div class="text-center">
+            <h2 class="font-display font-bold text-2xl sm:text-3xl text-slate-800">
+              🗂️ Choose Your Case File
+            </h2>
+            <p class="text-sm sm:text-base font-bold text-slate-600">
+              Solve each 5-clue level in order to unlock the next rank!
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 flex-1 items-stretch">
+            ${cardsHtml}
+          </div>
+
+          ${
+            allDone
+              ? `<div class="text-center pt-1">
+                  <button onclick="claimFinalCertificate()" class="btn-game px-8 py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-pink-500 to-indigo-500 text-white font-display font-bold text-lg sm:text-xl shadow-md border-b-4 border-indigo-700">
+                    🏆 View Master Detective Certificate!
+                  </button>
+                </div>`
+              : ""
+          }
+        </div>
+      `;
+    }
+
+    /* 3. SINGLE-QUESTION QUIZ SCREEN */
+    function renderQuizScreen() {
+      const levelObj = LEVELS.find((l) => l.id === state.currentLevelId);
+      const q = levelObj.questions[state.currentQuestionIdx];
+      const letters = ["A", "B", "C"];
+
+      const optionsHtml = q.options
+        .map((optText, idx) => {
+          let btnStyle =
+            "bg-white hover:bg-sky-50 border-slate-200 hover:border-sky-400 text-slate-800";
+          let badgeStyle = "bg-sky-100 text-sky-800";
+          let statusIcon = "";
+
+          if (state.hasAnswered) {
+            if (idx === q.correctIndex) {
+              btnStyle =
+                "bg-emerald-100 border-emerald-500 text-emerald-950 ring-2 ring-emerald-300";
+              badgeStyle = "bg-emerald-500 text-white";
+              statusIcon = `<span class="text-2xl shrink-0">✅</span>`;
+            } else if (idx === state.selectedOptionIdx) {
+              btnStyle =
+                "bg-amber-100 border-amber-500 text-amber-950 ring-2 ring-amber-300";
+              badgeStyle = "bg-amber-500 text-white";
+              statusIcon = `<span class="text-2xl shrink-0">💡</span>`;
+            } else {
+              btnStyle = "bg-slate-50 border-slate-200 text-slate-400 opacity-70";
+              badgeStyle = "bg-slate-200 text-slate-500";
+            }
+          }
+
+          return `
+            <button
+              onclick="selectOption(${idx})"
+              ${state.hasAnswered ? "disabled" : ""}
+              class="btn-game w-full text-left p-3.5 sm:p-4 rounded-2xl border-2 border-b-4 flex items-center justify-between gap-3 shadow-sm ${btnStyle}"
+            >
+              <div class="flex items-center gap-3 sm:gap-4">
+                <span class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl font-display font-bold text-lg sm:text-xl flex items-center justify-center shrink-0 ${badgeStyle}">
+                  ${letters[idx]}
+                </span>
+                <span class="font-bold text-base sm:text-lg leading-snug">
+                  ${optText}
+                </span>
+              </div>
+              ${statusIcon}
+            </button>
+          `;
+        })
+        .join("");
+
+      let feedbackHtml = "";
+      if (state.hasAnswered) {
+        const isCorrect = state.selectedOptionIdx === q.correctIndex;
+        const isLast = state.currentQuestionIdx === levelObj.questions.length - 1;
+
+        feedbackHtml = `
+          <div class="w-full rounded-2xl p-3.5 sm:p-4 border-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-pop ${
+            isCorrect
+              ? "bg-emerald-50 border-emerald-400 text-emerald-950"
+              : "bg-amber-50 border-amber-400 text-amber-950"
+          }">
+            <div class="flex items-start gap-2.5">
+              <span class="text-2xl sm:text-3xl leading-none mt-0.5">${isCorrect ? "🎉" : "🕵️"}</span>
+              <div>
+                <p class="font-display font-bold text-base sm:text-lg">
+                  ${isCorrect ? "Spot On, Detective! (+20 pts)" : "Good Try! Here's the Clue:"}
+                </p>
+                <p class="text-sm sm:text-base font-bold opacity-90 leading-snug">
+                  ${q.explanation}
+                </p>
+              </div>
+            </div>
+
+            <button
+              onclick="nextClue()"
+              class="btn-game shrink-0 self-end sm:self-center px-5 sm:px-6 py-2.5 sm:py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 border-b-4 border-indigo-800 text-white font-display font-bold text-base sm:text-lg flex items-center gap-2 shadow"
+            >
+              <span>${isLast ? "Finish Case" : "Next Clue"}</span>
+              <span>➡️</span>
+            </button>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="w-full max-w-3xl h-full flex flex-col justify-between gap-3 animate-pop">
+          <!-- Question Box -->
+          <div class="w-full ${levelObj.cardBg} border-2 ${levelObj.borderClass} rounded-3xl p-4 sm:p-5 shadow-sm">
+            <div class="flex items-center gap-2 text-xs sm:text-sm font-extrabold uppercase tracking-wide text-slate-500 mb-1">
+              <span>${levelObj.icon}</span>
+              <span>${levelObj.rank} • Clue #${state.currentQuestionIdx + 1}</span>
+            </div>
+            <h2 class="font-display font-bold text-xl sm:text-2xl md:text-[26px] text-slate-800 leading-snug">
+              ${q.prompt}
+            </h2>
+          </div>
+
+          <!-- Big Clickable Options -->
+          <div class="flex flex-col gap-2.5 sm:gap-3 my-auto">
+            ${optionsHtml}
+          </div>
+
+          <!-- Instant Feedback Bar -->
+          <div class="min-h-[78px] flex items-center">
+            ${
+              feedbackHtml ||
+              `<p class="w-full text-center text-sm sm:text-base font-bold text-slate-400">👆 Tap the best detective answer above!</p>`
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    /* 4. LEVEL COMPLETE SCREEN */
+    function renderLevelCompleteScreen() {
+      const levelObj = LEVELS.find((l) => l.id === state.currentLevelId);
+      const correctCount = state.currentRunScore / 20;
+      const isFinalLevel = levelObj.id === 3;
+
+      const primaryBtn = isFinalLevel
+        ? `<button onclick="claimFinalCertificate()" class="btn-game px-7 sm:px-9 py-3.5 rounded-3xl bg-gradient-to-r from-amber-400 via-pink-500 to-indigo-500 text-white font-display font-bold text-xl sm:text-2xl shadow-lg border-b-4 border-indigo-700 flex items-center gap-2">
+            <span>Claim Master Detective Certificate</span>
+            <span>🏆</span>
+          </button>`
+        : `<button onclick="startLevel(${levelObj.id + 1})" class="btn-game px-7 sm:px-9 py-3.5 rounded-3xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-display font-bold text-xl sm:text-2xl shadow-lg border-b-4 border-teal-700 flex items-center gap-2">
+            <span>Unlock Level ${levelObj.id + 1}</span>
+            <span>🔓</span>
+          </button>`;
+
+      return `
+        <div class="w-full max-w-xl text-center flex flex-col items-center justify-center gap-4 animate-pop">
+          <div class="px-4 py-1 rounded-full bg-emerald-100 border-2 border-emerald-300 text-emerald-900 font-extrabold text-sm sm:text-base">
+            🎉 Case File #${levelObj.id} Solved!
+          </div>
+
+          <div class="text-7xl sm:text-8xl animate-float select-none">${levelObj.badgeIcon}</div>
+
+          <h2 class="font-display font-bold text-3xl sm:text-4xl text-slate-800">
+            Badge Unlocked:<br/>
+            <span class="text-indigo-600">${levelObj.badgeName}</span>
+          </h2>
+
+          <div class="w-full bg-amber-50 border-2 border-amber-300 rounded-3xl p-4 flex items-center justify-around">
+            <div>
+              <p class="text-xs sm:text-sm font-extrabold text-amber-800 uppercase">Clues Solved</p>
+              <p class="font-display font-bold text-2xl sm:text-3xl text-slate-800">${correctCount} / 5</p>
+            </div>
+            <div class="h-10 w-0.5 bg-amber-200"></div>
+            <div>
+              <p class="text-xs sm:text-sm font-extrabold text-amber-800 uppercase">Level Score</p>
+              <p class="font-display font-bold text-2xl sm:text-3xl text-emerald-600">+${state.currentRunScore} pts</p>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-center gap-3 mt-1">
+            ${primaryBtn}
+            <button onclick="goHome()" class="btn-game px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 text-slate-700 font-display font-bold text-base sm:text-lg">
+              Case HQ 🗂️
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    /* 5. MASTER DETECTIVE CERTIFICATE SCREEN */
+    function renderVictoryScreen() {
+      return `
+        <div class="w-full max-w-2xl text-center flex flex-col items-center justify-center gap-3 sm:gap-4 animate-pop">
+          <div class="w-full bg-gradient-to-br from-amber-50 via-white to-sky-50 border-4 border-amber-300 rounded-3xl p-5 sm:p-6 shadow-md relative">
+            <div class="text-5xl sm:text-6xl mb-1 animate-float">🏆🕵️‍♂️🏆</div>
+            <p class="text-xs sm:text-sm font-extrabold uppercase tracking-widest text-amber-700">
+              Official Digital Citizenship Award
+            </p>
+            <h2 class="font-display font-bold text-3xl sm:text-4xl text-slate-800 mt-1">
+              Master IP &amp; Copyright Detective!
+            </h2>
+            <p class="text-base sm:text-lg font-bold text-slate-600 mt-1">
+              You solved all 3 levels and mastered Copyright, Creative Commons, Public Domain, and Online Integrity!
+            </p>
+
+            <!-- All 3 Earned Badges -->
+            <div class="grid grid-cols-3 gap-2 sm:gap-3 my-4">
+              <div class="bg-sky-100/80 border-2 border-sky-300 rounded-2xl p-2.5">
+                <div class="text-3xl sm:text-4xl">🥉</div>
+                <div class="font-display font-bold text-xs sm:text-sm text-sky-950 mt-1">Rookie Magnifier</div>
+              </div>
+              <div class="bg-emerald-100/80 border-2 border-emerald-300 rounded-2xl p-2.5">
+                <div class="text-3xl sm:text-4xl">🥈</div>
+                <div class="font-display font-bold text-xs sm:text-sm text-emerald-950 mt-1">License Shield</div>
+              </div>
+              <div class="bg-pink-100/80 border-2 border-pink-300 rounded-2xl p-2.5">
+                <div class="text-3xl sm:text-4xl">🥇</div>
+                <div class="font-display font-bold text-xs sm:text-sm text-pink-950 mt-1">Master Star</div>
+              </div>
+            </div>
+
+            <div class="inline-block px-6 py-2 rounded-2xl bg-amber-300 border-2 border-amber-400 font-display font-bold text-xl sm:text-2xl text-amber-950">
+              Final Score: ${state.totalScore} / 300 pts ⭐
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <button onclick="resetGame()" class="btn-game px-7 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 border-b-4 border-indigo-800 text-white font-display font-bold text-lg sm:text-xl flex items-center gap-2 shadow">
+              <span>Play Again</span>
+              <span>🔄</span>
+            </button>
+            <button onclick="goHome()" class="btn-game px-6 py-3 rounded-2xl bg-white hover:bg-slate-100 border-2 border-slate-300 text-slate-700 font-display font-bold text-lg">
+              View All Levels 🗂️
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // Boot application
+    render();
+  </script>
+</body>
+</html>
